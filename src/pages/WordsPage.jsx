@@ -20,18 +20,57 @@ export default function WordsPage({ lessons }) {
     Boolean(readSetting('words.shuffle', true))
   );
 
-  const [cycle, setCycle] = useState(null);
+  const [session, setSession] = useState(null);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [marks, setMarks] = useState({});
   const [finished, setFinished] = useState(false);
 
-  const selectionKey = useMemo(
-    () => [...selectedIds].sort().join('|'),
-    [selectedIds]
-  );
+  const activePool = session ? session.words : [];
 
-  const basePool = useMemo(() => {
+  const resetProgress = useCallback(() => {
+    setIndex(0);
+    setFlipped(false);
+    setMarks({});
+    setFinished(false);
+  }, []);
+
+  const toggleLesson = (lessonId) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(lessonId)) next.delete(lessonId);
+      else next.add(lessonId);
+      return next;
+    });
+  };
+
+  const selectAll = () => {
+    setSelectedIds(
+      new Set(
+        lessons.filter((lesson) => lesson.words.length > 0).map((l) => l.id)
+      )
+    );
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  const toggleShuffle = () => {
+    setShuffleOn((prev) => {
+      const next = !prev;
+      writeSetting('words.shuffle', next);
+      return next;
+    });
+  };
+
+  const changeDirection = (nextDirection) => {
+    if (nextDirection === direction) return;
+    setDirection(nextDirection);
+    writeSetting('words.direction', nextDirection);
+  };
+
+  const collectSelectedWords = () => {
     const words = [];
     lessons.forEach((lesson) => {
       if (!selectedIds.has(lesson.id)) return;
@@ -43,86 +82,20 @@ export default function WordsPage({ lessons }) {
         });
       });
     });
-    return shuffleOn ? shuffle(words) : words;
-  }, [lessons, selectionKey, shuffleOn]);
-
-  const activePool = cycle ? cycle.words : basePool;
-
-  const resetProgress = useCallback(() => {
-    setIndex(0);
-    setFlipped(false);
-    setMarks({});
-    setFinished(false);
-  }, []);
-
-  const resetSession = useCallback(() => {
-    setCycle(null);
-    resetProgress();
-  }, [resetProgress]);
-
-  const toggleLesson = (lessonId) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(lessonId)) next.delete(lessonId);
-      else next.add(lessonId);
-      return next;
-    });
-    resetSession();
-  };
-
-  const selectAll = () => {
-    setSelectedIds(
-      new Set(
-        lessons.filter((lesson) => lesson.words.length > 0).map((l) => l.id)
-      )
-    );
-    resetSession();
-  };
-
-  const clearSelection = () => {
-    setSelectedIds(new Set());
-    resetSession();
-  };
-
-  const toggleShuffle = () => {
-    setShuffleOn((prev) => {
-      const next = !prev;
-      writeSetting('words.shuffle', next);
-      return next;
-    });
-    resetSession();
-  };
-
-  const changeDirection = (nextDirection) => {
-    if (nextDirection === direction) return;
-    setDirection(nextDirection);
-    writeSetting('words.direction', nextDirection);
-    setFlipped(false);
+    return words;
   };
 
   const startSession = (words) => {
     if (words.length === 0) return;
-    setCycle({
+    setSession({
       words: shuffleOn ? shuffle(words) : words,
-      nonce: Date.now(),
     });
     resetProgress();
   };
 
-  const goPrev = () => {
-    setFlipped(false);
-    if (finished) {
-      setFinished(false);
-      return;
-    }
-    setIndex((prev) => Math.max(0, prev - 1));
-  };
-
-  const goNext = () => {
-    setFlipped(false);
-    if (finished) return;
-    if (index >= activePool.length - 1) setFinished(true);
-    else setIndex((prev) => prev + 1);
+  const exitSession = () => {
+    setSession(null);
+    resetProgress();
   };
 
   const advance = (mark) => {
@@ -141,6 +114,8 @@ export default function WordsPage({ lessons }) {
   };
 
   useEffect(() => {
+    if (!session) return undefined;
+
     const handleKeyDown = (event) => {
       const tag = event.target?.tagName;
       if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(tag)) return;
@@ -150,23 +125,12 @@ export default function WordsPage({ lessons }) {
         if (!finished && activePool.length > 0) {
           setFlipped((prev) => !prev);
         }
-        return;
-      }
-
-      if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        goNext();
-      }
-
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        goPrev();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activePool, finished, index]);
+  }, [session, activePool.length, finished]);
 
   const selectedWordCount = useMemo(
     () =>
@@ -175,7 +139,7 @@ export default function WordsPage({ lessons }) {
           selectedIds.has(lesson.id) ? sum + lesson.words.length : sum,
         0
       ),
-    [lessons, selectionKey, selectedIds]
+    [lessons, selectedIds]
   );
 
   const selectedLessons = lessons.filter(
@@ -194,6 +158,146 @@ export default function WordsPage({ lessons }) {
     : Math.min(index + 1, activePool.length);
   const progress =
     activePool.length > 0 ? (position / activePool.length) * 100 : 0;
+
+  if (session) {
+    return (
+      <div className="stack">
+        <div className="training-bar">
+          <button type="button" className="btn btn-small" onClick={exitSession}>
+            ← К урокам
+          </button>
+          <span className="training-meta">
+            {direction === 'ja-ru'
+              ? 'Японский → русский'
+              : 'Русский → японский'}
+            {shuffleOn ? ' · Shuffle' : ''}
+          </span>
+        </div>
+
+        <section className="panel">
+          {finished ? (
+            <div className="result">
+              <p className="eyebrow">Круг завершён</p>
+              <h2 className="result-score">
+                {knownCount} из {activePool.length}
+              </h2>
+              <p className="muted">
+                Отмечено галочкой. Незнакомых слов:{' '}
+                <strong>{activePool.length - knownCount}</strong>.
+              </p>
+
+              <div
+                className="result-track"
+                role="img"
+                aria-label={`Знаю: ${knownCount}, повторить: ${
+                  activePool.length - knownCount
+                }`}
+              >
+                <span
+                  className="result-known"
+                  style={{
+                    width: `${
+                      activePool.length
+                        ? (knownCount / activePool.length) * 100
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+
+              <div className="result-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={unknownWords.length === 0}
+                  onClick={() => startSession(unknownWords)}
+                >
+                  Повторить только незнакомые ({unknownWords.length})
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => startSession(activePool)}
+                >
+                  Пройти заново
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  setFinished(false);
+                  setIndex(activePool.length - 1);
+                }}
+              >
+                Вернуться к последней карточке
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="session-head">
+                <div>
+                  <p className="eyebrow">Тренировка</p>
+                  <h2>{currentWord.lessonTitle}</h2>
+                </div>
+                <div className="session-progress">
+                  <span className="progress-count">
+                    {position} / {activePool.length}
+                  </span>
+                  <span className="muted">Знаю: {knownCount}</span>
+                </div>
+              </div>
+
+              <div className="progress-track" aria-hidden="true">
+                <span
+                  className="progress-fill"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+
+              <Flashcard
+                word={currentWord}
+                direction={direction}
+                flipped={flipped}
+                onFlip={() => setFlipped((prev) => !prev)}
+                onSwipe={advance}
+              />
+
+              <div className="session-controls session-controls--marks">
+                <div className="mark-controls">
+                  <button
+                    type="button"
+                    className="mark-btn mark-btn--bad"
+                    aria-label="Не знаю"
+                    title="Не знаю"
+                    onClick={() => advance('unknown')}
+                  >
+                    ✕
+                  </button>
+                  <button
+                    type="button"
+                    className="mark-btn mark-btn--good"
+                    aria-label="Знаю"
+                    title="Знаю"
+                    onClick={() => advance('known')}
+                  >
+                    ✓
+                  </button>
+                </div>
+              </div>
+
+              <p className="keyboard-hint">
+                Нажмите на карточку или пробел, чтобы перевернуть. Свайп вправо
+                — ✓ «Знаю», свайп влево — ✕ «Повторить». На компьютере
+                используйте кнопки ✓ и ✕.
+              </p>
+            </>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
@@ -291,7 +395,11 @@ export default function WordsPage({ lessons }) {
             </div>
 
             <div className="row">
-              <button type="button" className="btn btn-small" onClick={selectAll}>
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={selectAll}
+              >
                 Выбрать все
               </button>
               <button
@@ -302,143 +410,27 @@ export default function WordsPage({ lessons }) {
                 Снять выбор
               </button>
             </div>
-          </>
-        )}
-      </section>
 
-      <section className="panel">
-        {activePool.length === 0 ? (
-          <div className="empty-state">
-            <span className="empty-kanji" aria-hidden="true">
-              空
-            </span>
-            <h2>Нет слов для тренировки</h2>
-            <p className="muted">
-              Выберите хотя бы один урок со словами. Счётчики обновляются
-              автоматически по содержимому JSON-файлов.
-            </p>
-          </div>
-        ) : finished ? (
-          <div className="result">
-            <p className="eyebrow">Круг завершён</p>
-            <h2 className="result-score">
-              {knownCount} из {activePool.length}
-            </h2>
-            <p className="muted">
-              Отмечено как «Знаю». Незнакомых слов:{' '}
-              <strong>{activePool.length - knownCount}</strong>.
-            </p>
-
-            <div
-              className="result-track"
-              role="img"
-              aria-label={`Знаю: ${knownCount}, повторить: ${
-                activePool.length - knownCount
-              }`}
-            >
-              <span
-                className="result-known"
-                style={{
-                  width: `${
-                    activePool.length
-                      ? (knownCount / activePool.length) * 100
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
-
-            <div className="result-actions">
+            <div className="start-bar">
+              <div className="start-summary">
+                <span className="start-count">
+                  {countLabel(selectedWordCount, ['слово', 'слова', 'слов'])}
+                </span>
+                <span className="muted">
+                  {selectedWordCount > 0
+                    ? 'Готово к тренировке'
+                    : 'Выберите хотя бы один урок со словами'}
+                </span>
+              </div>
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={unknownWords.length === 0}
-                onClick={() => startSession(unknownWords)}
+                disabled={selectedWordCount === 0}
+                onClick={() => startSession(collectSelectedWords())}
               >
-                Повторить только незнакомые ({unknownWords.length})
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => startSession(activePool)}
-              >
-                Пройти заново
+                Начать тренировку
               </button>
             </div>
-
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setFinished(false);
-                setIndex(activePool.length - 1);
-              }}
-            >
-              Вернуться к последней карточке
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="session-head">
-              <div>
-                <p className="eyebrow">Тренировка</p>
-                <h2>{currentWord.lessonTitle}</h2>
-              </div>
-              <div className="session-progress">
-                <span className="progress-count">
-                  {position} / {activePool.length}
-                </span>
-                <span className="muted">Знаю: {knownCount}</span>
-              </div>
-            </div>
-
-            <div className="progress-track" aria-hidden="true">
-              <span className="progress-fill" style={{ width: `${progress}%` }} />
-            </div>
-
-            <Flashcard
-              word={currentWord}
-              direction={direction}
-              flipped={flipped}
-              onFlip={() => setFlipped((prev) => !prev)}
-            />
-
-            <div className="session-controls">
-              <button type="button" className="btn" onClick={goPrev}>
-                ← Назад
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setFlipped((prev) => !prev)}
-              >
-                Перевернуть
-              </button>
-              <button type="button" className="btn" onClick={goNext}>
-                Вперёд →
-              </button>
-            </div>
-
-            <div className="session-controls">
-              <button
-                type="button"
-                className="btn btn-repeat"
-                onClick={() => advance('unknown')}
-              >
-                Повторить
-              </button>
-              <button
-                type="button"
-                className="btn btn-know"
-                onClick={() => advance('known')}
-              >
-                Знаю
-              </button>
-            </div>
-
-            <p className="keyboard-hint">
-              Стрелки ← → листают, пробел переворачивает карточку
-            </p>
           </>
         )}
       </section>
