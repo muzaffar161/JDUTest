@@ -1,0 +1,9 @@
+{
+  "test": 1,
+  "title": "Тест к уроку 1",
+  "questions": [
+    { "id": "t1-1", "type": "choice", "question": "Что значит 先生?", "options": ["учитель", "ученик", "врач", "друг"], "answer": "учитель" },
+    { "id": "t1-2", "type": "truefalse", "question": "本 означает «книга»", "answer": true },
+    { "id": "t1-3", "type": "input", "question": "Напиши ромадзи: おはよう", "answer": ["ohayō", "ohayo", "ohayou"] }
+  ]
+}

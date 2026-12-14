@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import QuestionRenderer from '../components/QuestionRenderer.jsx';
+import QuestionText from '../components/QuestionText.jsx';
 import { shuffle } from '../utils/shuffle.js';
 import { readSetting, writeSetting } from '../utils/storage.js';
 import { checkAnswer, formatAnswer } from '../utils/answers.js';
@@ -245,9 +246,12 @@ export default function TestsPage({ tests }) {
                   <ul>
                     {mistakes.map((item, index) => (
                       <li key={`${item.question.key}-${index}`}>
-                        <p className="mistake-question">
-                          {item.question.question}
-                        </p>
+                        <QuestionText
+                          text={item.question.question}
+                          instruction={item.question.instruction}
+                          highlight={item.question.highlight}
+                          className="mistake-question"
+                        />
                         <div className="mistake-row">
                           <span>Ваш ответ</span>
                           <span>
@@ -317,7 +321,11 @@ export default function TestsPage({ tests }) {
           </div>
 
           <div className="question-box">
-            <p className="question-text">{currentQuestion.question}</p>
+            <QuestionText
+              text={currentQuestion.question}
+              instruction={currentQuestion.instruction}
+              highlight={currentQuestion.highlight}
+            />
             <QuestionRenderer
               key={currentQuestion.key}
               question={currentQuestion}

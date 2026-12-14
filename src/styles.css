@@ -1102,11 +1102,47 @@ p {
   background: #fbf8f1;
 }
 
+.question-instruction {
+  margin: 0 0 14px;
+  padding: 7px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
 .question-text {
   margin: 0 0 20px;
   font-size: clamp(1.1rem, 2.5vw, 1.4rem);
   font-weight: 600;
   line-height: 1.4;
+  white-space: pre-line;
+}
+
+.target-word {
+  padding: 0 0.18em;
+  border-radius: 0.3em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.blank-marker {
+  padding: 0 0.3em;
+  border: 1px dashed var(--accent);
+  border-radius: 0.3em;
+  background: var(--surface-2);
+  color: var(--accent);
+  font-weight: 700;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .options {
@@ -1290,6 +1326,7 @@ p {
   margin: 0 0 8px;
   font-size: 0.94rem;
   font-weight: 600;
+  white-space: pre-line;
 }
 
 .mistake-row {

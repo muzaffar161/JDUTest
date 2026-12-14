@@ -112,6 +112,11 @@ function hasValidAnswer(question, type, options) {
   return true;
 }
 
+const normalizeHighlight = (value) => {
+  const values = Array.isArray(value) ? value : [value];
+  return values.map((item) => asText(item).trim()).filter(Boolean);
+};
+
 function normalizeQuestion(question, testNumber, index) {
   if (!question || typeof question !== 'object' || Array.isArray(question)) {
     return null;
@@ -122,6 +127,9 @@ function normalizeQuestion(question, testNumber, index) {
   if (!text) return null;
 
   if (!Object.prototype.hasOwnProperty.call(question, 'answer')) return null;
+
+  const instruction = asText(question.instruction).trim();
+  const highlight = normalizeHighlight(question.highlight);
 
   const options = Array.isArray(question.options)
     ? question.options
@@ -135,6 +143,8 @@ function normalizeQuestion(question, testNumber, index) {
     id: asText(question.id).trim() || `t${testNumber}-${index + 1}`,
     type,
     question: text,
+    instruction: instruction || undefined,
+    highlight: highlight.length > 0 ? highlight : undefined,
     options,
     answer: question.answer,
   };

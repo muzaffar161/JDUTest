@@ -1,0 +1,10 @@
+{
+  "lesson": 1,
+  "title": "Приветствия",
+  "words": [
+    { "id": "l1-1", "japanese": "おはよう", "kana": "おはよう", "romaji": "ohayō", "translation": "доброе утро" },
+    { "id": "l1-2", "japanese": "先生", "kana": "せんせい", "romaji": "sensei", "translation": "учитель" },
+    { "id": "l1-3", "japanese": "本", "kana": "ほん", "romaji": "hon", "translation": "книга" }
+
+  ]
+}
