@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const SWIPE_THRESHOLD = 64;
+const LEAVE_DURATION = 240;
+const SWIPE_OUT_DISTANCE = 640;
 
 function BackRow({ label, value, japanese = false }) {
   if (!value) return null;
@@ -12,6 +14,15 @@ function BackRow({ label, value, japanese = false }) {
         {value}
       </span>
     </div>
+  );
+}
+
+function SwipeBadges() {
+  return (
+    <>
+      <span className="swipe-badge swipe-badge--good">✓ Знаю</span>
+      <span className="swipe-badge swipe-badge--bad">✕ Повторить</span>
+    </>
   );
 }
 
@@ -27,7 +38,22 @@ export default function Flashcard({
 
   const touchStart = useRef(null);
   const swiped = useRef(false);
+  const animating = useRef(false);
+  const leaveTimer = useRef(null);
+  const resetFrame = useRef(null);
+
   const [dragX, setDragX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [leaving, setLeaving] = useState(null);
+  const [resetting, setResetting] = useState(false);
+
+  useEffect(
+    () => () => {
+      if (leaveTimer.current) clearTimeout(leaveTimer.current);
+      if (resetFrame.current) cancelAnimationFrame(resetFrame.current);
+    },
+    []
+  );
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter') {
@@ -36,17 +62,51 @@ export default function Flashcard({
     }
   };
 
+  const commitSwipe = (directionName) => {
+    if (!onSwipe) return;
+
+    animating.current = true;
+    setLeaving(directionName);
+    setDragX(
+      directionName === 'good' ? SWIPE_OUT_DISTANCE : -SWIPE_OUT_DISTANCE
+    );
+
+    leaveTimer.current = setTimeout(() => {
+      leaveTimer.current = null;
+      onSwipe(directionName === 'good' ? 'known' : 'unknown');
+      setResetting(true);
+      setLeaving(null);
+      setDragX(0);
+
+      resetFrame.current = requestAnimationFrame(() => {
+        resetFrame.current = requestAnimationFrame(() => {
+          resetFrame.current = null;
+          setResetting(false);
+          animating.current = false;
+        });
+      });
+    }, LEAVE_DURATION);
+  };
+
   const handleTouchStart = (event) => {
-    if (!onSwipe || event.touches.length !== 1) return;
+    if (!onSwipe || event.touches.length !== 1 || animating.current) return;
 
     const touch = event.touches[0];
     touchStart.current = { x: touch.clientX, y: touch.clientY };
     swiped.current = false;
+    setIsDragging(true);
+    setLeaving(null);
     setDragX(0);
   };
 
   const handleTouchMove = (event) => {
-    if (!touchStart.current || event.touches.length !== 1) return;
+    if (
+      !touchStart.current ||
+      animating.current ||
+      event.touches.length !== 1
+    ) {
+      return;
+    }
 
     const touch = event.touches[0];
     const dx = touch.clientX - touchStart.current.x;
@@ -60,8 +120,9 @@ export default function Flashcard({
   const handleTouchEnd = (event) => {
     const touch = event.changedTouches[0];
 
-    if (!touchStart.current || !touch) {
+    if (!touchStart.current || !touch || animating.current) {
       touchStart.current = null;
+      setIsDragging(false);
       setDragX(0);
       return;
     }
@@ -70,16 +131,19 @@ export default function Flashcard({
     const dy = touch.clientY - touchStart.current.y;
 
     touchStart.current = null;
-    setDragX(0);
+    setIsDragging(false);
 
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy)) {
       swiped.current = true;
-      onSwipe(dx > 0 ? 'known' : 'unknown');
+      commitSwipe(dx > 0 ? 'good' : 'bad');
+    } else {
+      setDragX(0);
     }
   };
 
   const handleTouchCancel = () => {
     touchStart.current = null;
+    setIsDragging(false);
     setDragX(0);
   };
 
@@ -92,21 +156,37 @@ export default function Flashcard({
   };
 
   const swipeState =
-    dragX > 0 ? ' is-swipe-good' : dragX < 0 ? ' is-swipe-bad' : '';
-  const dragStyle =
-    dragX !== 0
-      ? {
-          transform: `translateX(${dragX * 0.35}px) rotate(${
-            dragX * 0.012
-          }deg)`,
-        }
-      : undefined;
+    leaving || (dragX > 0 ? 'good' : dragX < 0 ? 'bad' : '');
+  const classNames = [
+    'flashcard',
+    flipped ? 'is-flipped' : '',
+    isDragging ? 'is-dragging' : '',
+    leaving ? 'is-leaving' : '',
+    resetting ? 'is-resetting' : '',
+    swipeState === 'good' ? 'is-swipe-good' : '',
+    swipeState === 'bad' ? 'is-swipe-bad' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  let dragStyle;
+
+  if (leaving) {
+    const sign = leaving === 'good' ? 1 : -1;
+    dragStyle = {
+      transform: `translateX(${sign * 120}vw) rotate(${sign * 16}deg)`,
+      '--swipe-progress': 1,
+    };
+  } else if (dragX !== 0) {
+    dragStyle = {
+      transform: `translateX(${dragX * 0.35}px) rotate(${dragX * 0.012}deg)`,
+      '--swipe-progress': Math.min(Math.abs(dragX) / SWIPE_THRESHOLD, 1),
+    };
+  }
 
   return (
     <div
-      className={`flashcard${flipped ? ' is-flipped' : ''}${
-        dragX !== 0 ? ' is-dragging' : ''
-      }${swipeState}`}
+      className={classNames}
       style={dragStyle}
       role="button"
       tabIndex={0}
@@ -129,6 +209,7 @@ export default function Flashcard({
             {front}
           </span>
           <span className="card-hint">Нажмите или пробел, чтобы перевернуть</span>
+          <SwipeBadges />
         </div>
 
         <div className="flashcard-face flashcard-back">
@@ -149,6 +230,7 @@ export default function Flashcard({
             )}
           </div>
           <span className="card-hint">Нажмите или пробел, чтобы вернуться</span>
+          <SwipeBadges />
         </div>
       </div>
     </div>

@@ -769,11 +769,22 @@ p {
 }
 
 .flashcard.is-swipe-good .flashcard-face {
-  box-shadow: 0 0 0 2px var(--good), var(--shadow);
+  box-shadow: 0 0 0 3px var(--good), var(--shadow);
+  --swipe-tint: rgba(47, 125, 79, 0.26);
 }
 
 .flashcard.is-swipe-bad .flashcard-face {
-  box-shadow: 0 0 0 2px var(--bad), var(--shadow);
+  box-shadow: 0 0 0 3px var(--bad), var(--shadow);
+  --swipe-tint: rgba(179, 38, 30, 0.24);
+}
+
+.flashcard.is-leaving {
+  transition: transform 0.24s cubic-bezier(0.4, 0, 0.85, 1);
+  pointer-events: none;
+}
+
+.flashcard.is-resetting {
+  transition: none;
 }
 
 .flashcard-inner {
@@ -805,6 +816,57 @@ p {
   text-align: center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+.flashcard-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: var(--swipe-tint, transparent);
+  opacity: var(--swipe-progress, 0);
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.flashcard.is-resetting .flashcard-face::after {
+  transition: none;
+}
+
+.swipe-badge {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.08s linear;
+}
+
+.swipe-badge--good {
+  border: 1px solid var(--good);
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.swipe-badge--bad {
+  border: 1px solid var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.flashcard.is-swipe-good .swipe-badge--good,
+.flashcard.is-swipe-bad .swipe-badge--bad {
+  opacity: var(--swipe-progress, 0);
 }
 
 .flashcard-front {
